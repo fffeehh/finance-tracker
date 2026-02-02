@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  # Наше Go-приложение
+  app:
+    build: .  # Собирать из текущей папки (использует Dockerfile)
+    ports:
+      - "8080:8080" # Прокидываем порт наружу
+    depends_on:
+      db:     # Запускать только ПОСЛЕ базы данных
+          condition: service_healthy
+    environment:
+      # Эти переменные мы будем читать в Go коде позже
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=postgres
+      - DB_PASSWORD=secret
+      - DB_NAME=finance
+
+  # База данных PostgreSQL
+  db:
+    image: postgres:15-alpine # Берем готовый образ Postgres
+    ports:
+      - "5432:5432" # Чтобы ты могла подключиться к базе с компа (например, через DBeaver или psql)
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=secret
+      - POSTGRES_DB=finance
+    volumes:
+      - pgdata:/var/lib/postgresql/data # Чтобы данные не стирались при перезапуске контейнера
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d finance"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+# Тома для хранения данных
+volumes:
+  pgdata:
